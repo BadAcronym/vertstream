@@ -21,9 +21,21 @@ f_internal void vsFreeMesh
         pdArrFree(mesh->spaces);
     }
 
-    if(mesh->indices && pdArrSize(mesh->indices))
+    if(mesh->faces && pdArrSize(mesh->faces))
     {
-        pdArrFree(mesh->indices);
+        for(u64 i = 0; i < pdArrSize(mesh->faces); ++i)
+        {
+            if(mesh->faces[i].tx)
+            {
+                pdArrFree(mesh->faces[i].tx);
+            }
+            if(mesh->faces[i].nm)
+            {
+                pdArrFree(mesh->faces[i].nm);
+            }
+            pdArrFree(mesh->faces[i].vx);
+        }
+        pdArrFree(mesh->faces);
     }
 
     if(mesh->texCoords && pdArrSize(mesh->texCoords))
@@ -52,6 +64,7 @@ void vsFreeModel
         {
             vsFreeMesh(&model->meshes[i]);
         }
+        pdArrFree(model->meshes);
     }
 
     pdSVFree(&model->name);
@@ -61,10 +74,9 @@ VSModel vsReadModel
 (
     const char *filepath
 ){
-    // find out what type of model it is by file extension (or peeking)
-
     StringView data = pdSVReadFile(filepath);
 
+    // TODO: find out what type of model it is by file extension (or peeking)
     // for now, return obj always.
     return vsReadObj(data);
 }

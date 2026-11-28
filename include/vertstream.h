@@ -27,19 +27,19 @@ typedef struct VSTriple
 }
 VSTriple;
 
-typedef struct VSIndex
+typedef struct VSFace
 {
-    u32 first;
-    u32 second;
-    u32 third;
+    u32 *vx;
+    u32 *tx;
+    u32 *nm;
 }
-VSIndex;
+VSFace;
 
 typedef struct VSMesh
 {
     VSVertex *vertices;
+    VSFace   *faces;
     VSTriple *spaces;
-    VSIndex  *indices;
     VSTriple *texCoords;
     VSTriple *normals;
 }

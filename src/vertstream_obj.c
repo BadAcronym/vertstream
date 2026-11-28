@@ -82,6 +82,32 @@ f_internal inline void readVertex
     pdArrPush(mesh->vertices, vertex);
 }
 
+f_internal inline void readFace
+(
+    VSMesh *mesh,
+    String line
+){
+    // TODO: read faces (vertex indices) either like:
+    // f v0/vt0 v1/vt1 v2/vt2 ...
+    // f v0/vt0/vn0 v1/vt1/vn1 v2/vt2/vn2 ...
+    // f v0//vn0 v1//vn1 v2//vn2 ...
+
+    // NOTE: can be an n-gon, beware.
+    // TODO: beware also that the indices can be negative, coming from the obj file.
+    // we shall translate them to the correct absolute indices instead of end - value.
+
+    VSFace face = {0};
+    pdArrReserve(face.vx, 3);
+
+    pdArrPush(mesh->faces, face);
+
+    // TODO: only if tx present, otherwise leave null
+    // pdArrReserve(face.tx, 3);
+
+    // TODO: only if nm present, otherwise leave null
+    // pdArrReserve(face.nm, 3);
+}
+
 // PERF: think about parallelization. we should probably not dispatch a worker per-line.
 // If none of the data needs to be ordered, we can simply dispatch a worker to work on n
 // lines in parallel.
@@ -108,6 +134,7 @@ VSModel vsReadObj
 
     // NOTE: how many meshes can be in an .obj file?
     VSMesh mesh = {0};
+    pdArrReserve(obj.meshes, 1);
 
     u64 cursor = 0;
     while(cursor < data.size)
@@ -151,8 +178,12 @@ VSModel vsReadObj
         else if(pdSVSame(ident, faceIdent))
         {
             ++faceCount;
+            readFace(&mesh, line);
         }
     }
+
+    // I gues we assume it's all one mesh for now.
+    pdArrPush(obj.meshes, mesh);
 
     // WIP: for now, while developing.
     VS_DEBUG("num. vertices:  %"PRIu32, vertexCount);
