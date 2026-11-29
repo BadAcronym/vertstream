@@ -82,30 +82,146 @@ f_internal inline void readVertex
     pdArrPush(mesh->vertices, vertex);
 }
 
+// TODO: beware also that the indices can be negative, coming from the obj file.
+// we shall translate them to the correct absolute indices instead of end - value.
+f_internal inline void readIndex
+(
+    VSFace *face,
+    String line,
+    u64    *cursor
+){
+    u32 vert = 0;
+    u32 text = 0;
+    u32 norm = 0;
+
+    bool readTexture = false;
+    bool readNormal  = false;
+
+    bool vertNegative = false;
+    bool textNegative = false;
+    bool normNegative = false;
+
+    for(; *cursor < line.size; ++(*cursor))
+    {
+        if(line.data[*cursor]     == '/' && *cursor + 1 < line.size &&
+           line.data[*cursor + 1] == '/'
+        ){
+            readNormal = true;
+            ++(*cursor);
+            break;
+        }
+        else if(line.data[*cursor] == '/')
+        {
+            readTexture = true;
+            break;
+        }
+
+        if(line.data[*cursor] == '-')
+        {
+            VS_WARN("negative vertex indices unhandled.");
+
+            vertNegative = true;
+            continue;
+        }
+
+        vert *= 10;
+        vert += (u32)(line.data[*cursor] - '0');
+    }
+    ++(*cursor);
+
+    if(readTexture)
+    {
+        pdArrReserve(face->tx, 3);
+
+        for(; *cursor < line.size; ++(*cursor))
+        {
+            if(line.data[*cursor] == '/')
+            {
+                readNormal = true;
+                break;
+            }
+
+            if(line.data[*cursor] == '-')
+            {
+                VS_WARN("negative texture indices unhandled.");
+
+                textNegative = true;
+                continue;
+            }
+
+            text *= 10;
+            text += (u32)(line.data[*cursor] - '0');
+        }
+        ++(*cursor);
+    }
+
+    if(readNormal)
+    {
+        pdArrReserve(face->nm, 3);
+
+        for(; *cursor < line.size; ++(*cursor))
+        {
+            if(line.data[*cursor] == ' ')
+            {
+                break;
+            }
+
+            if(line.data[*cursor] == '-')
+            {
+                VS_WARN("negative normal indices unhandled.");
+
+                normNegative = true;
+                continue;
+            }
+
+            norm *= 10;
+            norm += (u32)(line.data[*cursor] - '0');
+        }
+
+        ++(*cursor);
+    }
+
+    pdArrPush(face->vx, vert);
+    pdArrPush(face->tx, text);
+    pdArrPush(face->nm, norm);
+}
+
 f_internal inline void readFace
 (
     VSMesh *mesh,
     String line
 ){
-    // TODO: read faces (vertex indices) either like:
-    // f v0/vt0 v1/vt1 v2/vt2 ...
-    // f v0/vt0/vn0 v1/vt1/vn1 v2/vt2/vn2 ...
-    // f v0//vn0 v1//vn1 v2//vn2 ...
-
-    // NOTE: can be an n-gon, beware.
-    // TODO: beware also that the indices can be negative, coming from the obj file.
-    // we shall translate them to the correct absolute indices instead of end - value.
-
     VSFace face = {0};
     pdArrReserve(face.vx, 3);
 
+    u64 cursor = 2;
+    while(cursor < line.size)
+    {
+        readIndex(&face, line, &cursor);
+    }
+
+    VS_TRACE("read face with %"PRIu64" vertices:", pdArrSize(face.vx));
+
+    #ifdef VS_PRI_TRACE
+    for(u64 i = 0; i < pdArrSize(face.vx); ++i)
+    {
+        printf("%u", face.vx[i]);
+        if(face.tx)
+        {
+            printf("/%u", face.tx[i]);
+        }
+        if(face.nm)
+        {
+            printf("/%u", face.nm[i]);
+        }
+
+        printf(" ");
+    }
+
+    printf("\n");
+    #endif
+
     pdArrPush(mesh->faces, face);
-
-    // TODO: only if tx present, otherwise leave null
-    // pdArrReserve(face.tx, 3);
-
-    // TODO: only if nm present, otherwise leave null
-    // pdArrReserve(face.nm, 3);
 }
 
 // PERF: think about parallelization. we should probably not dispatch a worker per-line.
