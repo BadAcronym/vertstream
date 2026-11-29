@@ -39,6 +39,10 @@ typedef struct VSMesh
 {
     VSVertex *vertices;
     VSFace   *faces;
+    // PERF: probably don't want to give a vector of faces with has a vector of indices.
+    // don't we? if we give back a vector of indices, we assume that we're always gonna
+    // have tris? idk what the conventions are, but I do want to be able to handle more
+    // than tris, except if vulkan and the other APIs expect tris only.
     VSTriple *spaces;
     VSTriple *texCoords;
     VSTriple *normals;
